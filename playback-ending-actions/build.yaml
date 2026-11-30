@@ -1,0 +1,19 @@
+# For jprm (Jellyfin's plug-in packaging tool): the Jellyfin 12 build. For the Jellyfin 10.11 build, use version
+# 0.1.0.0, targetAbi "10.11.0.0" and framework "net9.0", and build with -p:JellyfinTarget=10.11.
+name: "Playback ending actions"
+guid: "a7b23c4c-fb6f-469d-a74c-6bca04736dae"
+version: "0.1.1.0"
+targetAbi: "12.0.0.0"
+framework: "net10.0"
+owner: "TheMightyTRexUK"
+overview: "When the people you choose have watched every episode of a series, offers to keep it or move it to a holding folder."
+description: >
+  Finds the series that the people you choose have finished, and lists them on a page in the Dashboard. For each one
+  you choose Keep, or Move to the holding folder. A move never deletes anything: the series folder goes to a holding
+  folder outside your libraries, and Put back returns it. Practice mode is active by default, so nothing moves until
+  you turn it off. It needs nothing from Starboard.
+category: "General"
+artifacts:
+  - "Jellyfin.Plugin.PlaybackEndingActions.dll"
+changelog: >
+  Read CHANGELOG.md.

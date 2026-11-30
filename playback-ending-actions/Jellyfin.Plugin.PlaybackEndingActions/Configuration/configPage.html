@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+    <meta charset="utf-8">
+    <title>Playback ending actions</title>
+</head>
+<body>
+<div id="PlaybackEndingPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox">
+    <style>
+        #PlaybackEndingPage .peFigures { display: grid; grid-template-columns: repeat(auto-fit, minmax(12em, 1fr)); gap: 1em; margin: 0 0 1em; }
+        #PlaybackEndingPage .peFigure { padding: 1em; border-radius: 0.3em; background: rgba(128, 128, 128, 0.12); }
+        #PlaybackEndingPage .peFigure h3 { margin: 0 0 0.3em; font-size: 1em; font-weight: 500; }
+        #PlaybackEndingPage .peNumber { font-size: 1.6em; margin: 0; }
+        #PlaybackEndingPage .peNote { margin: 0.3em 0 0.6em; opacity: 0.85; }
+        #PlaybackEndingPage fieldset { border: 0; padding: 0; margin: 0 0 2em; }
+        #PlaybackEndingPage legend { font-size: 1.3em; margin-bottom: 0.6em; padding: 0; }
+        #PlaybackEndingPage .peButtons { display: flex; flex-wrap: wrap; gap: 0.5em; margin: 1em 0; }
+        #PlaybackEndingPage .peButtons .emby-button { margin: 0; }
+        #PlaybackEndingPage .peTable { width: 100%; border-collapse: collapse; margin-top: 0.5em; }
+        #PlaybackEndingPage .peTable th, #PlaybackEndingPage .peTable td { text-align: left; vertical-align: top; padding: 0.5em 0.6em; border-bottom: 1px solid rgba(128, 128, 128, 0.3); }
+        #PlaybackEndingPage .peTableWrap { overflow-x: auto; }
+        #PlaybackEndingPage .peState { font-weight: 500; white-space: nowrap; }
+        #PlaybackEndingPage .peAct { display: flex; flex-wrap: wrap; gap: 0.4em; }
+        #PlaybackEndingPage .peAct .emby-button { margin: 0; }
+        #PlaybackEndingPage .pePeople .checkboxContainer { margin-bottom: 0.4em; }
+        #PlaybackEndingPage .peNotice { border-left: 0.3em solid #00a4dc; padding: 0.5em 1em; margin: 0.5em 0 1em; }
+        #PlaybackEndingPage #peSaid:focus { outline: 0.15em solid #00a4dc; outline-offset: 0.15em; }
+        #PlaybackEndingPage :focus-visible { outline: 0.15em solid #00a4dc; outline-offset: 0.15em; }
+    </style>
+    <div data-role="content">
+        <div class="content-primary">
+            <h2 class="sectionTitle">Playback ending actions</h2>
+            <p>When the people you choose have watched every episode of a series, it is listed here. For each one you choose Keep, or Move to the holding folder. A move puts the series folder in a holding folder outside your libraries, and Put back returns it.</p>
+            <p class="peNotice"><strong>Nothing is ever deleted.</strong> Practice mode is active until you clear it, so a move only says what it would do. A series that someone is watching is never moved.</p>
+
+            <form id="PlaybackEndingForm">
+                <fieldset aria-describedby="peListHelp">
+                    <legend>Finished series</legend>
+                    <p class="fieldDescription" id="peListHelp">Found every night at 04:10 under Scheduled Tasks, or when you choose Check now.</p>
+                    <div class="peFigures">
+                        <div class="peFigure">
+                            <h3>Waiting for you</h3>
+                            <p class="peNumber" id="peWaiting">0</p>
+                            <p class="peNote">finished series with no decision yet</p>
+                        </div>
+                        <div class="peFigure">
+                            <h3>In the holding folder</h3>
+                            <p class="peNumber" id="peHeld">0</p>
+                            <p class="peNote">series you moved</p>
+                        </div>
+                        <div class="peFigure">
+                            <h3>Last check</h3>
+                            <p class="peNumber" id="peWhen">Not yet</p>
+                            <p class="peNote" id="peLastNote">No check has run yet.</p>
+                        </div>
+                    </div>
+                    <div class="peButtons">
+                        <button is="emby-button" type="button" class="raised button-alt" id="peCheckNow"><span>Check now</span></button>
+                        <button is="emby-button" type="button" class="raised button-alt" id="peRefresh"><span>Refresh the list</span></button>
+                    </div>
+                    <p id="peSaid" role="status" aria-live="polite" tabindex="-1"></p>
+                    <div class="peTableWrap" id="peWrap" hidden>
+                        <table class="peTable" id="peTable">
+                            <caption id="peCaption">Finished series</caption>
+                            <thead><tr><th scope="col">Series</th><th scope="col">State</th><th scope="col">What to do</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <p class="peNote" id="peNone" hidden>No series are finished yet for the people chosen.</p>
+                </fieldset>
+
+                <fieldset aria-describedby="pePeopleHelp">
+                    <legend>Whose watching counts</legend>
+                    <p class="fieldDescription" id="pePeopleHelp">A series is finished when every person ticked here has watched every episode. Specials do not count. Inactive until you choose at least one person.</p>
+                    <div class="pePeople" id="pePeople" role="group" aria-label="People whose watching counts"></div>
+                    <p class="peNote" id="peNoPeople" hidden>There is nobody in Jellyfin yet.</p>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="FewestEpisodes">Fewest episodes in a finished series</label>
+                        <input is="emby-input" type="number" id="FewestEpisodes" min="1" max="50" required aria-describedby="FewestEpisodesHelp">
+                        <div class="fieldDescription" id="FewestEpisodesHelp">From 1 to 50, 2 by default, so a single film in a series folder is not offered.</div>
+                    </div>
+                </fieldset>
+
+                <fieldset aria-describedby="peMoveHelp">
+                    <legend>Moving</legend>
+                    <p class="fieldDescription" id="peMoveHelp">The holding folder must be outside every library, on the same disk as the series, and Jellyfin must be allowed to write to it. A move only renames the folder, so nothing is copied or deleted.</p>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="HoldingFolder">Holding folder</label>
+                        <input is="emby-input" type="text" id="HoldingFolder" aria-describedby="HoldingFolderHelp">
+                        <div class="fieldDescription" id="HoldingFolderHelp">The full path, such as /media/holding. Empty until you choose one, so nothing can move.</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="PracticeMode" aria-describedby="PracticeModeHelp">
+                            <span>Practice mode</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription" id="PracticeModeHelp">Active by default. A move only says what it would do and changes nothing. Clear it, and save, to move for real.</div>
+                    </div>
+                </fieldset>
+
+                <div class="peButtons">
+                    <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script type="text/javascript">
+        (function () {
+            var pluginId = 'a7b23c4c-fb6f-469d-a74c-6bca04736dae';
+            var page = document.querySelector('#PlaybackEndingPage');
+            var chosenPeople = [];
+            var practice = true;
+
+            function $(id) { return page.querySelector('#' + id); }
+
+            function when(text) {
+                return new Date(text).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+            }
+
+            function say(text, focus) {
+                var box = $('peSaid');
+                box.textContent = '';
+                window.setTimeout(function () { box.textContent = text; if (focus) { box.focus(); } }, 50);
+            }
+
+            function call(method, path, query) {
+                return ApiClient.ajax({ type: method, url: ApiClient.getUrl('PlaybackEndingActions/' + path, query || {}), dataType: 'json' });
+            }
+
+            function button(text, label, onClick) {
+                var b = document.createElement('button');
+                b.setAttribute('is', 'emby-button');
+                b.type = 'button';
+                b.className = 'raised button-alt';
+                b.setAttribute('aria-label', label);
+                var span = document.createElement('span');
+                span.textContent = text;
+                b.appendChild(span);
+                b.addEventListener('click', onClick);
+                return b;
+            }
+
+            function showPeople(users) {
+                var box = $('pePeople');
+                box.innerHTML = '';
+                (users || []).forEach(function (u) {
+                    var wrap = document.createElement('div');
+                    wrap.className = 'checkboxContainer';
+                    var label = document.createElement('label');
+                    var input = document.createElement('input');
+                    input.setAttribute('is', 'emby-checkbox');
+                    input.type = 'checkbox';
+                    input.className = 'pePerson';
+                    input.value = u.Id;
+                    input.checked = chosenPeople.indexOf(u.Id) >= 0;
+                    var span = document.createElement('span');
+                    span.textContent = u.Name;
+                    label.appendChild(input);
+                    label.appendChild(span);
+                    wrap.appendChild(label);
+                    box.appendChild(wrap);
+                });
+                $('peNoPeople').hidden = !!(users || []).length;
+            }
+
+            var stateWords = { Offered: 'Waiting for you', Kept: 'Kept', WouldMove: 'Practice: would move', Moved: 'In the holding folder', Failed: 'Not moved' };
+
+            function act(s, action) {
+                call('POST', 'Act', { id: s.Id, action: action }).then(function (r) {
+                    return load().then(function () { say(r.Said, true); });
+                });
+            }
+
+            function show(d) {
+                var run = d.LastRun;
+                var rows = d.Series || [];
+                $('peWaiting').textContent = rows.filter(function (s) { return s.Status === 'Offered' || s.Status === 'WouldMove' || s.Status === 'Failed'; }).length;
+                $('peHeld').textContent = rows.filter(function (s) { return s.Status === 'Moved'; }).length;
+                $('peWhen').textContent = run ? when(run.At) : 'Not yet';
+                var note = run ? run.SeriesChecked + ' series checked, ' + run.Finished + ' finished.' : 'No check has run yet.';
+                if (d.Running) { note = 'A check is running now. ' + note; }
+                $('peLastNote').textContent = note;
+                var body = $('peTable').querySelector('tbody');
+                body.innerHTML = '';
+                rows.forEach(function (s) {
+                    var tr = document.createElement('tr');
+                    var name = document.createElement('td');
+                    name.textContent = s.Name + ', ' + s.Episodes + ' episodes';
+                    var state = document.createElement('td');
+                    state.className = 'peState';
+                    state.textContent = (stateWords[s.Status] || s.Status) + (s.Message ? '. ' + s.Message : '');
+                    var act1 = document.createElement('td');
+                    var box = document.createElement('div');
+                    box.className = 'peAct';
+                    if (s.Status === 'Moved') {
+                        box.appendChild(button('Put back', 'Put back ' + s.Name, function () { act(s, 'putback'); }));
+                    } else {
+                        box.appendChild(button('Keep', 'Keep ' + s.Name, function () { act(s, 'keep'); }));
+                        box.appendChild(button(practice ? 'Practise moving' : 'Move to holding folder', (practice ? 'Practise moving ' : 'Move to the holding folder: ') + s.Name, function () { act(s, 'move'); }));
+                    }
+                    act1.appendChild(box);
+                    [name, state, act1].forEach(function (c) { tr.appendChild(c); });
+                    body.appendChild(tr);
+                });
+                $('peWrap').hidden = !rows.length;
+                $('peNone').hidden = !!rows.length;
+                $('peCaption').textContent = 'Finished series, ' + rows.length + ' listed';
+            }
+
+            function load() {
+                return call('GET', 'Status').then(function (d) { showPeople(d.Users); show(d); });
+            }
+
+            page.addEventListener('viewshow', function () {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (c) {
+                    chosenPeople = c.People || [];
+                    practice = c.PracticeMode !== false;
+                    $('PracticeMode').checked = practice;
+                    $('HoldingFolder').value = c.HoldingFolder || '';
+                    $('FewestEpisodes').value = c.FewestEpisodes || 2;
+                    return load();
+                }).finally(function () { Dashboard.hideLoadingMsg(); });
+            });
+
+            $('PlaybackEndingForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (c) {
+                    c.People = Array.prototype.map.call(page.querySelectorAll('.pePerson:checked'), function (i) { return i.value; });
+                    chosenPeople = c.People;
+                    c.HoldingFolder = $('HoldingFolder').value.trim();
+                    c.PracticeMode = $('PracticeMode').checked;
+                    practice = c.PracticeMode;
+                    c.FewestEpisodes = Math.min(50, Math.max(1, parseInt($('FewestEpisodes').value, 10) || 2));
+                    return ApiClient.updatePluginConfiguration(pluginId, c);
+                }).then(function (result) {
+                    Dashboard.processPluginConfigurationUpdateResult(result);
+                    var now = new Date();
+                    say('Saved at ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2), false);
+                    return load();
+                }).finally(function () { Dashboard.hideLoadingMsg(); });
+                return false;
+            });
+
+            $('peCheckNow').addEventListener('click', function () {
+                say('Checking now. This can take a few minutes; choose Refresh the list to read the answer.', false);
+                call('POST', 'Check');
+            });
+            $('peRefresh').addEventListener('click', function () { load().then(function () { say('The list is up to date.', false); }); });
+        })();
+    </script>
+</div>
+</body>
+</html>
