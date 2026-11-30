@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+    <meta charset="utf-8">
+    <title>Direct play advisor</title>
+</head>
+<body>
+<div id="DirectPlayAdvisorPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-checkbox,emby-textarea">
+    <style>
+        #DirectPlayAdvisorPage .dpFigures { display: grid; grid-template-columns: repeat(auto-fit, minmax(12em, 1fr)); gap: 1em; margin: 0 0 1em; }
+        #DirectPlayAdvisorPage .dpFigure { padding: 1em; border-radius: 0.3em; background: rgba(128, 128, 128, 0.12); }
+        #DirectPlayAdvisorPage .dpFigure h3 { margin: 0 0 0.3em; font-size: 1em; font-weight: 500; }
+        #DirectPlayAdvisorPage .dpNumber { font-size: 1.6em; margin: 0; }
+        #DirectPlayAdvisorPage .dpNote { margin: 0.3em 0 0.6em; opacity: 0.85; }
+        #DirectPlayAdvisorPage fieldset { border: 0; padding: 0; margin: 0 0 2em; }
+        #DirectPlayAdvisorPage legend { font-size: 1.3em; margin-bottom: 0.6em; padding: 0; }
+        #DirectPlayAdvisorPage .dpButtons { display: flex; flex-wrap: wrap; gap: 0.5em; margin: 1em 0; }
+        #DirectPlayAdvisorPage .dpButtons .emby-button { margin: 0; }
+        #DirectPlayAdvisorPage .dpTable { width: 100%; border-collapse: collapse; margin-top: 0.5em; }
+        #DirectPlayAdvisorPage .dpTable th, #DirectPlayAdvisorPage .dpTable td { text-align: left; vertical-align: top; padding: 0.5em 0.6em; border-bottom: 1px solid rgba(128, 128, 128, 0.3); }
+        #DirectPlayAdvisorPage .dpTableWrap { overflow-x: auto; }
+        #DirectPlayAdvisorPage .dpState { font-weight: 500; white-space: nowrap; }
+        #DirectPlayAdvisorPage .dpState-Transcode { color: #e05050; }
+        #DirectPlayAdvisorPage .dpState-DirectStream { color: #e0a000; }
+        #DirectPlayAdvisorPage .dpPeople .checkboxContainer { margin-bottom: 0.4em; }
+        #DirectPlayAdvisorPage .dpNotice { border-left: 0.3em solid #00a4dc; padding: 0.5em 1em; margin: 0.5em 0 1em; }
+        #DirectPlayAdvisorPage :focus-visible { outline: 0.15em solid #00a4dc; outline-offset: 0.15em; }
+    </style>
+    <div data-role="content">
+        <div class="content-primary">
+            <h2 class="sectionTitle">Direct play advisor</h2>
+            <p>Jellyfin converts a film while it plays when a device cannot play the file as it is. That uses the server's processor and can lower the quality. This plug-in asks Jellyfin, for each person's known devices, what would happen to each film and episode, and lists the ones that would be converted, with the reason. It only reads: it never changes a file.</p>
+            <p class="dpNotice">A device is checked only when its app has told Jellyfin what it plays. Titles on a device that has told Jellyfin nothing are listed as not known, never as playing.</p>
+
+            <form id="DirectPlayAdvisorForm">
+                <fieldset aria-describedby="dpResultsHelp">
+                    <legend>What would be converted</legend>
+                    <p class="fieldDescription" id="dpResultsHelp">The last check, nightly at 03:40 under Scheduled Tasks, or when you choose Check now.</p>
+                    <div class="dpFigures">
+                        <div class="dpFigure">
+                            <h3>Converted</h3>
+                            <p class="dpNumber" id="dpConverted">0</p>
+                            <p class="dpNote">titles the picture of which is converted on at least one device</p>
+                        </div>
+                        <div class="dpFigure">
+                            <h3>Repacked</h3>
+                            <p class="dpNumber" id="dpRepacked">0</p>
+                            <p class="dpNote">titles only the sound or the file type is changed for</p>
+                        </div>
+                        <div class="dpFigure">
+                            <h3>Last check</h3>
+                            <p class="dpNumber" id="dpWhen">Not yet</p>
+                            <p class="dpNote" id="dpLastNote">No check has run yet.</p>
+                        </div>
+                    </div>
+                    <div class="dpButtons">
+                        <button is="emby-button" type="button" class="raised button-alt" id="dpCheckNow"><span>Check now</span></button>
+                        <button is="emby-button" type="button" class="raised button-alt" id="dpRefresh"><span>Refresh the list</span></button>
+                    </div>
+                    <p id="dpSaid" role="status" aria-live="polite"></p>
+                    <div class="dpTableWrap" id="dpWrap" hidden>
+                        <table class="dpTable" id="dpTable">
+                            <caption id="dpCaption">Titles that would not play as they are</caption>
+                            <thead><tr><th scope="col">Title</th><th scope="col">Person and device</th><th scope="col">What happens</th><th scope="col">Why</th></tr></thead>
+                            <tbody></tbody>
+                        </table>
+                    </div>
+                    <p class="dpNote" id="dpNone" hidden>Nothing would be converted for the people and devices checked so far.</p>
+                </fieldset>
+
+                <fieldset aria-describedby="dpPeopleHelp">
+                    <legend>People to check</legend>
+                    <p class="fieldDescription" id="dpPeopleHelp">Each person's devices are the ones they have signed in on.</p>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="AllPeople" aria-describedby="AllPeopleHelp">
+                            <span>Check everyone</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription" id="AllPeopleHelp">Active by default. Clear it to choose people.</div>
+                    </div>
+                    <div class="dpPeople" id="dpPeople" role="group" aria-label="People to check"></div>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="IgnoredDevices">Devices to leave out</label>
+                        <textarea is="emby-textarea" id="IgnoredDevices" rows="3" class="emby-textarea" aria-describedby="IgnoredDevicesHelp"></textarea>
+                        <div class="fieldDescription" id="IgnoredDevicesHelp">One device name on each line, as the list shows it. Empty by default.</div>
+                    </div>
+                </fieldset>
+
+                <fieldset aria-describedby="dpRunHelp">
+                    <legend>Each check</legend>
+                    <p class="fieldDescription" id="dpRunHelp">A check reads one title at a time and stops after 30 minutes. The titles never checked go first, then the ones checked longest ago.</p>
+                    <div class="inputContainer">
+                        <label class="inputLabel inputLabelUnfocused" for="TitlesPerRun">Most titles in one check</label>
+                        <input is="emby-input" type="number" id="TitlesPerRun" min="100" max="5000" required aria-describedby="TitlesPerRunHelp">
+                        <div class="fieldDescription" id="TitlesPerRunHelp">From 100 to 5000, 500 by default.</div>
+                    </div>
+                    <div class="checkboxContainer checkboxContainer-withDescription">
+                        <label>
+                            <input is="emby-checkbox" type="checkbox" id="TagTitles" aria-describedby="TagTitlesHelp">
+                            <span>Tag the titles that would be converted</span>
+                        </label>
+                        <div class="fieldDescription checkboxFieldDescription" id="TagTitlesHelp">Inactive by default, so nothing in your library changes. Active, each such title gets the tag <strong id="dpTagName">Transcodes on some devices</strong>, which every Jellyfin app can search for. Inactive again, the next check takes the tag off.</div>
+                    </div>
+                </fieldset>
+
+                <div class="dpButtons">
+                    <button is="emby-button" type="submit" class="raised button-submit block"><span>Save</span></button>
+                </div>
+            </form>
+        </div>
+    </div>
+    <script type="text/javascript">
+        (function () {
+            var pluginId = '4185044d-0452-4cf8-ab0a-fd538361bb61';
+            var page = document.querySelector('#DirectPlayAdvisorPage');
+            var chosenPeople = [];
+
+            function $(id) { return page.querySelector('#' + id); }
+
+            function when(text) {
+                return new Date(text).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+            }
+
+            function say(text) {
+                var box = $('dpSaid');
+                box.textContent = '';
+                window.setTimeout(function () { box.textContent = text; }, 50);
+            }
+
+            function get(path) {
+                return ApiClient.ajax({ type: 'GET', url: ApiClient.getUrl('DirectPlayAdvisor/' + path), dataType: 'json' });
+            }
+
+            function showPeople(users) {
+                var box = $('dpPeople');
+                box.innerHTML = '';
+                (users || []).forEach(function (u) {
+                    var wrap = document.createElement('div');
+                    wrap.className = 'checkboxContainer';
+                    var label = document.createElement('label');
+                    var input = document.createElement('input');
+                    input.setAttribute('is', 'emby-checkbox');
+                    input.type = 'checkbox';
+                    input.className = 'dpPerson';
+                    input.value = u.Id;
+                    input.checked = chosenPeople.indexOf(u.Id) >= 0;
+                    input.disabled = $('AllPeople').checked;
+                    var span = document.createElement('span');
+                    span.textContent = u.Name;
+                    label.appendChild(input);
+                    label.appendChild(span);
+                    wrap.appendChild(label);
+                    box.appendChild(wrap);
+                });
+            }
+
+            function methodWords(m) {
+                if (m === 'Transcode') { return 'Picture converted'; }
+                if (m === 'DirectStream') { return 'Sound or file type repacked'; }
+                return 'Not known';
+            }
+
+            function show(s) {
+                var run = s.LastRun;
+                $('dpConverted').textContent = run ? Number(run.Transcode).toLocaleString('en-GB') : '0';
+                $('dpRepacked').textContent = run ? Number(run.DirectStream).toLocaleString('en-GB') : '0';
+                $('dpWhen').textContent = run ? when(run.At) : 'Not yet';
+                var note = 'No check has run yet.';
+                if (run) {
+                    note = run.Titles + ' titles on ' + run.Devices + ' devices in ' + Math.round(run.Seconds) + ' seconds. ' + s.Checked + ' titles checked in all.';
+                    if (run.Problem) { note = 'Did not finish: ' + run.Problem; }
+                }
+                if (s.Running) { note = 'A check is running now. ' + note; }
+                $('dpLastNote').textContent = note;
+                var body = $('dpTable').querySelector('tbody');
+                body.innerHTML = '';
+                (s.Titles || []).forEach(function (t) {
+                    (t.Findings || []).forEach(function (f, i) {
+                        var tr = document.createElement('tr');
+                        var title = document.createElement('td');
+                        title.textContent = i === 0 ? (t.Series ? t.Series + ': ' + t.Title : t.Title) : '';
+                        var who = document.createElement('td');
+                        who.textContent = f.UserName + ', ' + f.DeviceName;
+                        var state = document.createElement('td');
+                        state.className = 'dpState dpState-' + f.Method;
+                        state.textContent = methodWords(f.Method);
+                        var why = document.createElement('td');
+                        why.textContent = f.Method === 'Unknown' ? 'The device has not told Jellyfin what it plays.' : (f.Reasons || []).join(', ');
+                        [title, who, state, why].forEach(function (c) { tr.appendChild(c); });
+                        body.appendChild(tr);
+                    });
+                });
+                var rows = (s.Titles || []).length;
+                $('dpWrap').hidden = !rows;
+                $('dpNone').hidden = !!rows;
+                $('dpCaption').textContent = 'Titles that would not play as they are, ' + rows + ' listed';
+            }
+
+            function load() {
+                return get('Status').then(function (s) { chosenPeople = chosenPeople; showPeople(s.Users); show(s); });
+            }
+
+            page.addEventListener('viewshow', function () {
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (c) {
+                    $('AllPeople').checked = c.AllPeople !== false;
+                    chosenPeople = c.People || [];
+                    $('IgnoredDevices').value = (c.IgnoredDevices || []).join('\n');
+                    $('TitlesPerRun').value = c.TitlesPerRun || 500;
+                    $('TagTitles').checked = !!c.TagTitles;
+                    return load();
+                }).finally(function () { Dashboard.hideLoadingMsg(); });
+            });
+
+            $('AllPeople').addEventListener('change', function () {
+                Array.prototype.forEach.call(page.querySelectorAll('.dpPerson'), function (i) { i.disabled = $('AllPeople').checked; });
+            });
+
+            $('DirectPlayAdvisorForm').addEventListener('submit', function (e) {
+                e.preventDefault();
+                Dashboard.showLoadingMsg();
+                ApiClient.getPluginConfiguration(pluginId).then(function (c) {
+                    c.AllPeople = $('AllPeople').checked;
+                    c.People = Array.prototype.map.call(page.querySelectorAll('.dpPerson:checked'), function (i) { return i.value; });
+                    chosenPeople = c.People;
+                    c.IgnoredDevices = $('IgnoredDevices').value.split('\n').map(function (l) { return l.trim(); }).filter(function (l) { return l; });
+                    c.TitlesPerRun = Math.min(5000, Math.max(100, parseInt($('TitlesPerRun').value, 10) || 500));
+                    c.TagTitles = $('TagTitles').checked;
+                    return ApiClient.updatePluginConfiguration(pluginId, c);
+                }).then(function (result) {
+                    Dashboard.processPluginConfigurationUpdateResult(result);
+                    var now = new Date();
+                    say('Saved at ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2));
+                }).finally(function () { Dashboard.hideLoadingMsg(); });
+                return false;
+            });
+
+            $('dpCheckNow').addEventListener('click', function () {
+                say('Checking now. This can take a few minutes; choose Refresh the list to read the answer.');
+                ApiClient.ajax({ type: 'POST', url: ApiClient.getUrl('DirectPlayAdvisor/Check') });
+            });
+            $('dpRefresh').addEventListener('click', function () { load().then(function () { say('The list is up to date.'); }); });
+        })();
+    </script>
+</div>
+</body>
+</html>
